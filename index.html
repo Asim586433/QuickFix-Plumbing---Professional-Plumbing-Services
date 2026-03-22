@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta name="description" content="QuickFix Plumbing - Professional plumbing services, 24/7 emergency repairs, leak detection, drain cleaning, and water heater repair. Book online now!">
+    <meta name="keywords" content="plumbing services, emergency plumber, leak repair, drain cleaning, water heater repair">
+    <title>QuickFix Plumbing - Professional Plumbing Services</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Stripe JS -->
+    <script src="https://js.stripe.com/v3/"></script>
+    
+    <!-- Custom Styles -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        
+        .service-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .service-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        .btn-primary {
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 2rem;
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+
+    <script>
+        // Mock Database
+        const db = {
+            users: [
+                { id: 1, email: 'customer@example.com', password: '123456', name: 'John Doe', phone: '+1234567890', address: '123 Main St, New York, NY', role: 'customer' },
+                { id: 2, email: 'technician@example.com', password: '123456', name: 'John Smith', phone: '+1234567890', address: '', role: 'technician' },
+                { id: 3, email: 'manager@example.com', password: '123456', name: 'David Miller', phone: '+1234567890', address: '', role: 'manager' },
+                { id: 4, email: 'admin@example.com', password: '123456', name: 'Admin User', phone: '+1234567890', address: '', role: 'admin' }
+            ],
+            services: [
+                { id: 1, name: 'Leak Repair', description: 'Fix any pipe or fixture leaks quickly and efficiently', price: 80, duration: 60, icon: 'fa-tint' },
+                { id: 2, name: 'Drain Cleaning', description: 'Clear clogged drains and pipes with professional tools', price: 100, duration: 45, icon: 'fa-broom' },
+                { id: 3, name: 'Water Heater Repair', description: 'Diagnose and repair water heater issues', price: 150, duration: 90, icon: 'fa-fire' },
+                { id: 4, name: 'Pipe Installation', description: 'Install new pipes for renovation or new builds', price: 200, duration: 120, icon: 'fa-wrench' },
+                { id: 5, name: 'Emergency Plumbing', description: '24/7 emergency service for urgent plumbing issues', price: 300, duration: 60, icon: 'fa-ambulance' }
+            ],
+            bookings: [],
+            invoices: [],
+            payments: [],
+            reviews: [
+                { id: 1, customerName: 'Sarah Johnson', rating: 5, comment: 'Excellent service! Fixed my leak in under an hour.', date: '2024-03-15' },
+                { id: 2, customerName: 'Michael Brown', rating: 5, comment: 'Professional and affordable. Highly recommend!', date: '2024-03-10' },
+                { id: 3, customerName: 'Emily Davis', rating: 4, comment: 'Quick response and great work.', date: '2024-03-05' }
+            ],
+            nextId: { booking: 1, invoice: 1, payment: 1 }
+        };
+
+        // Current logged in user
+        let currentUser = null;
+
+        // Helper Functions
+        const showToast = (message, type = 'success') => {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg text-white ${type === 'success' ? 'bg-green-500' : 'bg-red-500'} animate-fade-in`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        };
+
+        const formatCurrency = (amount) => {
+            return `$${amount}`;
+        };
+
+        const formatDate = (date) => {
+            return new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        };
+
+        // Navigation
+        const navigateTo = (page) => {
+            renderPage(page);
+            window.history.pushState({ page }, '', `#${page}`);
+        };
+
+        // Auth Functions
+        const login = (email, password) => {
+            const user = db.users.find(u => u.email === email && u.password === password);
+            if (user) {
+                currentUser = { ...user, password: undefined };
+                localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                showToast('Login successful!');
+                if (user.role === 'customer') navigateTo('customer-dashboard');
+                else if (user.role === 'technician') navigateTo('technician-dashboard');
+                else if (user.role === 'manager') navigateTo('manager-dashboard');
+                else if (user.role === 'admin') navigateTo('admin-panel');
+                return true;
+            }
+            showToast('Invalid credentials', 'error');
+            return false;
+        };
+
+        const logout = () => {
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+            showToast('Logged out successfully');
+            navigateTo('home');
+        };
+
+        const register = (userData) => {
+            const existingUser = db.users.find(u => u.email === userData.email);
+            if (existingUser) {
+                showToast('Email already registered', 'error');
+                return false;
+            }
+            const newUser = {
+                id: db.users.length + 1,
+                ...userData,
+                role: 'customer'
+            };
+            db.users.push(newUser);
+            currentUser = { ...newUser, password: undefined };
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            showToast('Registration successful!');
+            navigateTo('customer-dashboard');
+            return true;
+        };
+
+        // Booking Functions
+        const createBooking = (bookingData) => {
+            const booking = {
+                id: db.nextId.booking++,
+                ...bookingData,
+                customerId: currentUser.id,
+                customerName: currentUser.name,
+                status: 'pending',
+                createdAt: new Date().toISOString(),
+                technicianId: null,
+                technicianName: null
+            };
+            db.bookings.push(booking);
+            
+            // Create invoice
+            const service = db.services.find(s => s.id === bookingData.serviceId);
+            const invoice = {
+                id: db.nextId.invoice++,
+                bookingId: booking.id,
+                invoiceNumber: `INV-${Date.now()}`,
+                amount: service.price,
+                status: 'pending',
+                dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+                createdAt: new Date().toISOString()
+            };
+            db.invoices.push(invoice);
+            
+            showToast('Booking created successfully! Check your dashboard for invoice.');
+            return booking;
+        };
+
+        const getCustomerBookings = () => {
+            return db.bookings.filter(b => b.customerId === currentUser.id);
+        };
+
+        const getCustomerInvoices = () => {
+            const customerBookings = getCustomerBookings();
+            return db.invoices.filter(i => customerBookings.some(b => b.id === i.bookingId));
+        };
+
+        // Payment Function
+        const processPayment = async (invoiceId, amount) => {
+            // Simulate Stripe payment
+            showToast('Processing payment...');
+            setTimeout(() => {
+                const invoice = db.invoices.find(i => i.id === invoiceId);
+                if (invoice) {
+                    invoice.status = 'paid';
+                    const payment = {
+                        id: db.nextId.payment++,
+                        invoiceId: invoiceId,
+                        amount: amount,
+                        paymentMethod: 'card',
+                        status: 'succeeded',
+                        createdAt: new Date().toISOString()
+                    };
+                    db.payments.push(payment);
+                    showToast(`Payment of ${formatCurrency(amount)} successful!`);
+                    renderPage('customer-dashboard');
+                }
+            }, 1500);
+        };
+
+        // Render Functions
+        const renderHome = () => {
+            return `
+                <div class="min-h-screen">
+                    <!-- Hero Section -->
+                    <div class="relative bg-gradient-to-r from-blue-600 to-blue-800 text-white py-20">
+                        <div class="container mx-auto px-4 text-center">
+                            <h1 class="text-5xl font-bold mb-4 animate-fade-in">QuickFix Plumbing</h1>
+                            <p class="text-xl mb-8">Professional, reliable plumbing services at your doorstep</p>
+                            <div class="space-x-4">
+                                <button onclick="navigateTo('booking')" class="bg-white text-blue-600 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 btn-primary">Book Now</button>
+                                <a href="tel:+1234567890" class="inline-block bg-transparent border-2 border-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-blue-600 btn-primary">Call Now</a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Services Section -->
+                    <div class="bg-gray-50 py-16">
+                        <div class="container mx-auto px-4">
+                            <h2 class="text-3xl font-bold text-center mb-12">Our Services</h2>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                ${db.services.map(service => `
+                                    <div class="bg-white rounded-lg shadow-lg overflow-hidden service-card">
+                                        <div class="p-6">
+                                            <div class="text-4xl text-blue-600 mb-4">
+                                                <i class="fas ${service.icon}"></i>
+                                            </div>
+                                            <h3 class="text-xl font-bold mb-2">${service.name}</h3>
+                                            <p class="text-gray-600 mb-4">${service.description}</p>
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-2xl font-bold text-blue-600">${formatCurrency(service.price)}</span>
+                                                <button onclick="navigateTo('service-details', ${service.id})" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">View Details</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Pricing Section -->
+                    <div class="py-16">
+                        <div class="container mx-auto px-4">
+                            <h2 class="text-3xl font-bold text-center mb-12">Pricing Plans</h2>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+                                <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                                    <h3 class="text-2xl font-bold mb-4">Basic</h3>
+                                    <div class="text-4xl font-bold text-blue-600 mb-4">$50-100</div>
+                                    <p class="text-gray-600">Ideal for minor repairs</p>
+                                </div>
+                                <div class="bg-white rounded-lg shadow-lg p-6 text-center border-2 border-blue-600">
+                                    <h3 class="text-2xl font-bold mb-4">Standard</h3>
+                                    <div class="text-4xl font-bold text-blue-600 mb-4">$100-200</div>
+                                    <p class="text-gray-600">Most popular choice</p>
+                                </div>
+                                <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                                    <h3 class="text-2xl font-bold mb-4">Premium</h3>
+                                    <div class="text-4xl font-bold text-blue-600 mb-4">$200-300</div>
+                                    <p class="text-gray-600">For complex jobs</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Reviews Section -->
+                    <div class="bg-gray-50 py-16">
+                        <div class="container mx-auto px-4">
+                            <h2 class="text-3xl font-bold text-center mb-12">What Our Customers Say</h2>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                                ${db.reviews.map(review => `
+                                    <div class="bg-white rounded-lg shadow-lg p-6">
+                                        <div class="flex items-center mb-4">
+                                            <div class="text-yellow-400">
+                                                ${'★'.repeat(review.rating)}${'☆'.repeat(5-review.rating)}
+                                            </div>
+                                        </div>
+                                        <p class="text-gray-600 mb-4">"${review.comment}"</p>
+                                        <div class="font-semibold">${review.customerName}</div>
+                                        <div class="text-sm text-gray-500">${formatDate(review.date)}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderBooking = () => {
+            if (!currentUser) {
+                showToast('Please login to book a service', 'error');
+                navigateTo('login');
+                return '';
+            }
+            
+            return `
+                <div class="container mx-auto px-4 py-8 max-w-2xl">
+                    <h1 class="text-3xl font-bold mb-8">Book a Service</h1>
+                    <form id="bookingForm" class="space-y-6 bg-white rounded-lg shadow-lg p-8">
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Select Service *</label>
+                            <select id="serviceId" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Choose a service</option>
+                                ${db.services.map(service => `
+                                    <option value="${service.id}">${service.name} - ${formatCurrency(service.price)}</option>
+                                `).join('')}
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Select Date *</label>
+                            <input type="date" id="bookingDate" min="${new Date().toISOString().split('T')[0]}" class="w-full border border-gray-300 rounded-lg px-4 py-2" required>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Select Time *</label>
+                            <select id="bookingTime" class="w-full border border-gray-300 rounded-lg px-4 py-2" required>
+                                <option value="">Choose time</option>
+                                <option value="09:00">9:00 AM</option>
+                                <option value="10:00">10:00 AM</option>
+                                <option value="11:00">11:00 AM</option>
+                                <option value="13:00">1:00 PM</option>
+                                <option value="14:00">2:00 PM</option>
+                                <option value="15:00">3:00 PM</option>
+                                <option value="16:00">4:00 PM</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Service Address *</label>
+                            <textarea id="address" rows="3" class="w-full border border-gray-300 rounded-lg px-4 py-2" required>${currentUser.address || ''}</textarea>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Additional Notes</label>
+                            <textarea id="notes" rows="2" class="w-full border border-gray-300 rounded-lg px-4 py-2" placeholder="Any specific instructions..."></textarea>
+                        </div>
+                        
+                        <button type="submit" class="w-full bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 btn-primary">Confirm Booking</button>
+                    </form>
+                </div>
+            `;
+        };
+
+        const renderCustomerDashboard = () => {
+            const bookings = getCustomerBookings();
+            const invoices = getCustomerInvoices();
+            
+            return `
+                <div class="container mx-auto px-4 py-8">
+                    <div class="flex justify-between items-center mb-8">
+                        <h1 class="text-3xl font-bold">Welcome, ${currentUser.name}</h1>
+                        <button onclick="logout()" class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">Logout</button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Bookings Section -->
+                        <div class="bg-white rounded-lg shadow-lg p-6">
+                            <h2 class="text-2xl font-bold mb-4">My Bookings</h2>
+                            ${bookings.length === 0 ? '<p class="text-gray-600">No bookings yet.</p>' : 
+                                bookings.map(booking => {
+                                    const service = db.services.find(s => s.id === booking.serviceId);
+                                    return `
+                                        <div class="border-b border-gray-200 py-4">
+                                            <div class="flex justify-between items-start">
+                                                <div>
+                                                    <h3 class="font-semibold">${service?.name}</h3>
+                                                    <p class="text-sm text-gray-600">Date: ${formatDate(booking.bookingDate)} at ${booking.bookingTime}</p>
+                                                    <p class="text-sm text-gray-600">Address: ${booking.address}</p>
+                                                </div>
+                                                <span class="px-2 py-1 rounded text-sm ${booking.status === 'completed' ? 'bg-green-100 text-green-800' : booking.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800'}">
+                                                    ${booking.status}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')
+                            }
+                        </div>
+                        
+                        <!-- Invoices Section -->
+                        <div class="bg-white rounded-lg shadow-lg p-6">
+                            <h2 class="text-2xl font-bold mb-4">Invoices & Payments</h2>
+                            ${invoices.length === 0 ? '<p class="text-gray-600">No invoices yet.</p>' :
+                                invoices.map(invoice => `
+                                    <div class="border-b border-gray-200 py-4">
+                                        <div class="flex justify-between items-center">
+                                            <div>
+                                                <p class="font-semibold">Invoice #${invoice.invoiceNumber}</p>
+                                                <p class="text-sm text-gray-600">Amount: ${formatCurrency(invoice.amount)}</p>
+                                                <p class="text-sm text-gray-600">Due: ${formatDate(invoice.dueDate)}</p>
+                                            </div>
+                                            <div class="text-right">
+                                                <span class="px-2 py-1 rounded text-sm ${invoice.status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                                    ${invoice.status}
+                                                </span>
+                                                ${invoice.status === 'pending' ? `
+                                                    <button onclick="processPayment(${invoice.id}, ${invoice.amount})" class="mt-2 bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 w-full">
+                                                        Pay Now
+                                                    </button>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderTechnicianDashboard = () => {
+            const assignedJobs = db.bookings.filter(b => b.technicianId === currentUser.id);
+            
+            return `
+                <div class="container mx-auto px-4 py-8">
+                    <div class="flex justify-between items-center mb-8">
+                        <h1 class="text-3xl font-bold">Technician Dashboard</h1>
+                        <button onclick="logout()" class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">Logout</button>
+                    </div>
+                    
+                    <div class="bg-white rounded-lg shadow-lg p-6">
+                        <h2 class="text-2xl font-bold mb-4">Assigned Jobs</h2>
+                        ${assignedJobs.length === 0 ? '<p class="text-gray-600">No jobs assigned yet.</p>' :
+                            assignedJobs.map(job => {
+                                const service = db.services.find(s => s.id === job.serviceId);
+                                const customer = db.users.find(u => u.id === job.customerId);
+                                return `
+                                    <div class="border-b border-gray-200 py-4">
+                                        <h3 class="font-semibold">${service?.name}</h3>
+                                        <p class="text-sm text-gray-600">Customer: ${customer?.name}</p>
+                                        <p class="text-sm text-gray-600">Address: ${job.address}</p>
+                                        <p class="text-sm text-gray-600">Date: ${formatDate(job.bookingDate)} at ${job.bookingTime}</p>
+                                        <div class="mt-2">
+                                            <select id="status-${job.id}" class="border rounded px-2 py-1 text-sm">
+                                                <option value="pending" ${job.status === 'pending' ? 'selected' : ''}>Pending</option>
+                                                <option value="in_progress" ${job.status === 'in_progress' ? 'selected' : ''}>In Progress</option>
+                                                <option value="completed" ${job.status === 'completed' ? 'selected' : ''}>Completed</option>
+                                            </select>
+                                            <button onclick="updateJobStatus(${job.id})" class="ml-2 bg-blue-600 text-white px-3 py-1 rounded text-sm">Update</button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')
+                        }
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderManagerDashboard = () => {
+            const technicians = db.users.filter(u => u.role === 'technician');
+            const pendingJobs = db.bookings.filter(b => b.status === 'pending');
+            
+            return `
+                <div class="container mx-auto px-4 py-8">
+                    <div class="flex justify-between items-center mb-8">
+                        <h1 class="text-3xl font-bold">Manager Dashboard</h1>
+                        <button onclick="logout()" class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">Logout</button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div class="bg-white rounded-lg shadow-lg p-6">
+                            <h2 class="text-2xl font-bold mb-4">Pending Jobs to Assign</h2>
+                            ${pendingJobs.length === 0 ? '<p class="text-gray-600">No pending jobs.</p>' :
+                                pendingJobs.map(job => {
+                                    const service = db.services.find(s => s.id === job.serviceId);
+                                    const customer = db.users.find(u => u.id === job.customerId);
+                                    return `
+                                        <div class="border-b border-gray-200 py-4">
+                                            <p class="font-semibold">${service?.name}</p>
+                                            <p class="text-sm">Customer: ${customer?.name}</p>
+                                            <p class="text-sm">Date: ${formatDate(job.bookingDate)} at ${job.bookingTime}</p>
+                                            <div class="mt-2">
+                                                <select id="tech-${job.id}" class="border rounded px-2 py-1">
+                                                    <option value="">Assign to...</option>
+                                                    ${technicians.map(t => `<option value="${t.id}">${t.name}</option>`).join('')}
+                                                </select>
+                                                <button onclick="assignJob(${job.id})" class="ml-2 bg-green-600 text-white px-3 py-1 rounded">Assign</button>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')
+                            }
+                        </div>
+                        
+                        <div class="bg-white rounded-lg shadow-lg p-6">
+                            <h2 class="text-2xl font-bold mb-4">Technicians</h2>
+                            ${technicians.map(tech => `
+                                <div class="border-b border-gray-200 py-3">
+                                    <p class="font-semibold">${tech.name}</p>
+                                    <p class="text-sm text-gray-600">${tech.email}</p>
+                                    <p class="text-sm text-gray-600">${tech.phone}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderAdminPanel = () => {
+            return `
+                <div class="container mx-auto px-4 py-8">
+                    <div class="flex justify-between items-center mb-8">
+                        <h1 class="text-3xl font-bold">Admin Panel</h1>
+                        <button onclick="logout()" class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">Logout</button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                            <div class="text-3xl font-bold text-blue-600">${db.users.length}</div>
+                            <div class="text-gray-600 mt-2">Total Users</div>
+                        </div>
+                        <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                            <div class="text-3xl font-bold text-blue-600">${db.bookings.length}</div>
+                            <div class="text-gray-600 mt-2">Total Bookings</div>
+                        </div>
+                        <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                            <div class="text-3xl font-bold text-blue-600">${db.services.length}</div>
+                            <div class="text-gray-600 mt-2">Services</div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-lg shadow-lg p-6 mb-8">
+                        <h2 class="text-2xl font-bold mb-4">Add New Service</h2>
+                        <form id="addServiceForm" class="space-y-4">
+                            <input type="text" id="serviceName" placeholder="Service Name" class="w-full border rounded px-4 py-2" required>
+                            <textarea id="serviceDesc" placeholder="Description" class="w-full border rounded px-4 py-2" required></textarea>
+                            <input type="number" id="servicePrice" placeholder="Price" class="w-full border rounded px-4 py-2" required>
+                            <button type="submit" class="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700">Add Service</button>
+                        </form>
+                    </div>
+                    
+                    <div class="bg-white rounded-lg shadow-lg p-6">
+                        <h2 class="text-2xl font-bold mb-4">All Bookings</h2>
+                        ${db.bookings.map(booking => {
+                            const service = db.services.find(s => s.id === booking.serviceId);
+                            const customer = db.users.find(u => u.id === booking.customerId);
+                            return `
+                                <div class="border-b border-gray-200 py-3">
+                                    <p><strong>${service?.name}</strong> - ${customer?.name}</p>
+                                    <p class="text-sm text-gray-600">Date: ${formatDate(booking.bookingDate)} | Status: ${booking.status}</p>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderLogin = () => {
+            return `
+                <div class="container mx-auto px-4 py-8 max-w-md">
+                    <div class="bg-white rounded-lg shadow-lg p-8">
+                        <h1 class="text-3xl font-bold mb-6 text-center">Login</h1>
+                        <form id="loginForm" class="space-y-4">
+                            <div>
+                                <label class="block text-gray-700 mb-2">Email</label>
+                                <input type="email" id="loginEmail" class="w-full border border-gray-300 rounded-lg px-4 py-2" required>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 mb-2">Password</label>
+                                <input type="password" id="loginPassword" class="w-full border border-gray-300 rounded-lg px-4 py-2" required>
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 text-white font-semibold py-2 rounded hover:bg-blue-700">Login</button>
+                        </form>
+                        <p class="text-center mt-4">Don't have an account? <button onclick="navigateTo('register')" class="text-blue-600 hover:underline">Register</button></p>
+                        <div class="mt-4 text-sm text-gray-600 text-center">
+                            <p>Demo Accounts:</p>
+                            <p>Customer: customer@example.com / 123456</p>
+                            <p>Technician: technician@example.com / 123456</p>
+                            <p>Manager: manager@example.com / 123456</p>
+                            <p>Admin: admin@example.com / 123456</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderRegister = () => {
+            return `
+                <div class="container mx-auto px-4 py-8 max-w-md">
+                    <div class="bg-white rounded-lg shadow-lg p-8">
+                        <h1 class="text-3xl font-bold mb-6 text-center">Register</h1>
+                        <form id="registerForm" class="space-y-4">
+                            <div>
+                                <label class="block text-gray-700 mb-2">Full Name</label>
+                                <input type="text" id="regName" class="w-full border border-gray-300 rounded-lg px-4 py-2" required>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 mb-2">Email</label>
+                                <input type="email" id="regEmail" class="w-full border border-gray-300 rounded-lg px-4 py-2" required>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 mb-2">Password</label>
+                                <input type="password" id="regPassword" class="w-full border border-gray-300 rounded-lg px-4 py-2" required>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 mb-2">Phone</label>
+                                <input type="tel" id="regPhone" class="w-full border border-gray-300 rounded-lg px-4 py-2" required>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 mb-2">Address</label>
+                                <textarea id="regAddress" rows="2" class="w-full border border-gray-300 rounded-lg px-4 py-2" required></textarea>
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 text-white font-semibold py-2 rounded hover:bg-blue-700">Register</button>
+                        </form>
+                        <p class="text-center mt-4">Already have an account? <button onclick="navigateTo('login')" class="text-blue-600 hover:underline">Login</button></p>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderContact = () => {
+            return `
+                <div class="container mx-auto px-4 py-8 max-w-2xl">
+                    <div class="bg-white rounded-lg shadow-lg p-8">
+                        <h1 class="text-3xl font-bold mb-6 text-center">Contact Us</h1>
+                        <div class="space-y-4 mb-8">
+                            <div class="flex items-center space-x-3">
+                                <i class="fas fa-phone text-blue-600 text-xl"></i>
+                                <span>+1 234 567 890</span>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <i class="fas fa-envelope text-blue-600 text-xl"></i>
+                                <span>info@quickfixplumbing.com</span>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <i class="fas fa-map-marker-alt text-blue-600 text-xl"></i>
+                                <span>123 Main Street, New York, USA</span>
+                            </div>
+                        </div>
+                        <form id="contactForm" class="space-y-4">
+                            <input type="text" placeholder="Your Name" class="w-full border rounded px-4 py-2" required>
+                            <input type="email" placeholder="Your Email" class="w-full border rounded px-4 py-2" required>
+                            <textarea placeholder="Your Message" rows="4" class="w-full border rounded px-4 py-2" required></textarea>
+                            <button type="submit" class="w-full bg-blue-600 text-white font-semibold py-2 rounded hover:bg-blue-700">Send Message</button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderAbout = () => {
+            return `
+                <div class="container mx-auto px-4 py-8 max-w-4xl">
+                    <div class="bg-white rounded-lg shadow-lg p-8">
+                        <h1 class="text-3xl font-bold mb-6">About QuickFix Plumbing</h1>
+                        <div class="space-y-4 text-gray-700">
+                            <p>Founded in 2020, QuickFix Plumbing has been providing top-notch plumbing services to residential and commercial clients across New York. Our team of certified professionals is dedicated to delivering fast, reliable, and affordable solutions.</p>
+                            <p>We understand that plumbing emergencies can happen at any time, which is why we offer 24/7 emergency services. Our technicians are trained to handle everything from minor leaks to major pipe installations with expertise and care.</p>
+                            <h2 class="text-2xl font-bold mt-6 mb-3">Our Mission</h2>
+                            <p>To provide exceptional plumbing services with transparency, integrity, and customer satisfaction at the forefront of everything we do.</p>
+                            <h2 class="text-2xl font-bold mt-6 mb-3">Why Choose Us?</h2>
+                            <ul class="list-disc list-inside space-y-2">
+                                <li>Licensed and insured professionals</li>
+                                <li>24/7 emergency response</li>
+                                <li>Transparent pricing with no hidden fees</li>
+                                <li>100% satisfaction guarantee</li>
+                                <li>Eco-friendly solutions</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderServiceDetails = (serviceId) => {
+            const service = db.services.find(s => s.id === parseInt(serviceId));
+            if (!service) return '<div class="container mx-auto px-4 py-8">Service not found</div>';
+            
+            return `
+                <div class="container mx-auto px-4 py-8 max-w-3xl">
+                    <div class="bg-white rounded-lg shadow-lg p-8">
+                        <div class="text-6xl text-blue-600 mb-4">
+                            <i class="fas ${service.icon}"></i>
+                        </div>
+                        <h1 class="text-3xl font-bold mb-4">${service.name}</h1>
+                        <p class="text-gray-700 mb-4">${service.description}</p>
+                        <div class="mb-4">
+                            <span class="text-2xl font-bold text-blue-600">${formatCurrency(service.price)}</span>
+                            <span class="text-gray-600 ml-2">per service</span>
+                        </div>
+                        <div class="mb-6">
+                            <p><strong>Duration:</strong> ${service.duration} minutes</p>
+                        </div>
+                        <button onclick="navigateTo('booking')" class="bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold hover:bg-blue-700">Book This Service</button>
+                    </div>
+                </div>
+            `;
+        };
+
+        // Global Functions
+        window.navigateTo = (page, param = null) => {
+            if (page === 'service-details' && param) {
+                renderPage(page, param);
+            } else {
+                renderPage(page);
+            }
+        };
+        
+        window.processPayment = (invoiceId, amount) => {
+            processPayment(invoiceId, amount);
+        };
+        
+        window.assignJob = (bookingId) => {
+            const techSelect = document.getElementById(`tech-${bookingId}`);
+            const technicianId = techSelect.value;
+            if (technicianId) {
+                const booking = db.bookings.find(b => b.id === bookingId);
+                if (booking) {
+                    booking.technicianId = parseInt(technicianId);
+                    booking.status = 'confirmed';
+                    const technician = db.users.find(u => u.id === parseInt(technicianId));
+                    booking.technicianName = technician?.name;
+                    showToast('Job assigned successfully!');
+                    renderPage('manager-dashboard');
+                }
+            } else {
+                showToast('Please select a technician', 'error');
+            }
+        };
+        
+        window.updateJobStatus = (bookingId) => {
+            const statusSelect = document.getElementById(`status-${bookingId}`);
+            const newStatus = statusSelect.value;
+            const booking = db.bookings.find(b => b.id === bookingId);
+            if (booking) {
+                booking.status = newStatus;
+                showToast('Status updated successfully!');
+                renderPage('technician-dashboard');
+            }
+        };
+
+        const renderPage = (page, param = null) => {
+            const app = document.getElementById('app');
+            let content = '';
+            
+            switch(page) {
+                case 'home':
+                    content = renderHome();
+                    break;
+                case 'about':
+                    content = renderAbout();
+                    break;
+                case 'services':
+                    content = renderHome();
+                    break;
+                case 'service-details':
+                    content = renderServiceDetails(param);
+                    break;
+                case 'booking':
+                    content = renderBooking();
+                    break;
+                case 'contact':
+                    content = renderContact();
+                    break;
+                case 'login':
+                    content = renderLogin();
+                    break;
+                case 'register':
+                    content = renderRegister();
+                    break;
+                case 'customer-dashboard':
+                    content = renderCustomerDashboard();
+                    break;
+                case 'technician-dashboard':
+                    content = renderTechnicianDashboard();
+                    break;
+                case 'manager-dashboard':
+                    content = renderManagerDashboard();
+                    break;
+                case 'admin-panel':
+                    content = renderAdminPanel();
+                    break;
+                default:
+                    content = renderHome();
+            }
+            
+            const navbar = `
+                <nav class="bg-white shadow-lg sticky top-0 z-50">
+                    <div class="container mx-auto px-4">
+                        <div class="flex justify-between items-center py-4">
+                            <div class="flex items-center space-x-2 cursor-pointer" onclick="navigateTo('home')">
+                                <i class="fas fa-wrench text-blue-600 text-2xl"></i>
+                                <span class="text-xl font-bold text-gray-800">QuickFix Plumbing</span>
+                            </div>
+                            <div class="hidden md:flex space-x-6">
+                                <button onclick="navigateTo('home')" class="text-gray-700 hover:text-blue-600">Home</button>
+                                <button onclick="navigateTo('about')" class="text-gray-700 hover:text-blue-600">About</button>
+                                <button onclick="navigateTo('services')" class="text-gray-700 hover:text-blue-600">Services</button>
+                                <button onclick="navigateTo('booking')" class="text-gray-700 hover:text-blue-600">Book Now</button>
+                                <button onclick="navigateTo('contact')" class="text-gray-700 hover:text-blue-600">Contact</button>
+                                ${!currentUser ? `
+                                    <button onclick="navigateTo('login')" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Login</button>
+                                ` : `
+                                    <span class="text-gray-700">Welcome, ${currentUser.name}</span>
+                                    ${currentUser.role === 'customer' ? `<button onclick="navigateTo('customer-dashboard')" class="text-gray-700 hover:text-blue-600">Dashboard</button>` : ''}
+                                    ${currentUser.role === 'technician' ? `<button onclick="navigateTo('technician-dashboard')" class="text-gray-700 hover:text-blue-600">Dashboard</button>` : ''}
+                                    ${currentUser.role === 'manager' ? `<button onclick="navigateTo('manager-dashboard')" class="text-gray-700 hover:text-blue-600">Dashboard</button>` : ''}
+                                    ${currentUser.role === 'admin' ? `<button onclick="navigateTo('admin-panel')" class="text-gray-700 hover:text-blue-600">Admin</button>` : ''}
+                                    <button onclick="logout()" class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">Logout</button>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                </nav>
+            `;
+            
+            app.innerHTML = navbar + content;
+            
+            // Add event listeners for forms
+            setTimeout(() => {
+                const loginForm = document.getElementById('loginForm');
+                if (loginForm) {
+                    loginForm.onsubmit = (e) => {
+                        e.preventDefault();
+                        const email = document.getElementById('loginEmail').value;
+                        const password = document.getElementById('loginPassword').value;
+                        login(email, password);
+                    };
+                }
+                
+                const registerForm = document.getElementById('registerForm');
+                if (registerForm) {
+                    registerForm.onsubmit = (e) => {
+                        e.preventDefault();
+                        const userData = {
+                            name: document.getElementById('regName').value,
+                            email: document.getElementById('regEmail').value,
+                            password: document.getElementById('regPassword').value,
+                            phone: document.getElementById('regPhone').value,
+                            address: document.getElementById('regAddress').value
+                        };
+                        register(userData);
+                    };
+                }
+                
+                const bookingForm = document.getElementById('bookingForm');
+                if (bookingForm) {
+                    bookingForm.onsubmit = (e) => {
+                        e.preventDefault();
+                        const bookingData = {
+                            serviceId: parseInt(document.getElementById('serviceId').value),
+                            bookingDate: document.getElementById('bookingDate').value,
+                            bookingTime: document.getElementById('bookingTime').value,
+                            address: document.getElementById('address').value,
+                            notes: document.getElementById('notes').value
+                        };
+                        createBooking(bookingData);
+                        renderPage('customer-dashboard');
+                    };
+                }
+                
+                const contactForm = document.getElementById('contactForm');
+                if (contactForm) {
+                    contactForm.onsubmit = (e) => {
+                        e.preventDefault();
+                        showToast('Message sent! We\'ll get back to you soon.');
+                        contactForm.reset();
+                    };
+                }
+                
+                const addServiceForm = document.getElementById('addServiceForm');
+                if (addServiceForm) {
+                    addServiceForm.onsubmit = (e) => {
+                        e.preventDefault();
+                        const newService = {
+                            id: db.services.length + 1,
+                            name: document.getElementById('serviceName').value,
+                            description: document.getElementById('serviceDesc').value,
+                            price: parseFloat(document.getElementById('servicePrice').value),
+                            duration: 60,
+                            icon: 'fa-wrench'
+                        };
+                        db.services.push(newService);
+                        showToast('Service added successfully!');
+                        addServiceForm.reset();
+                        renderPage('admin-panel');
+                    };
+                }
+            }, 100);
+        };
+        
+        // Initialize app
+        const storedUser = localStorage.getItem('currentUser');
+        if (storedUser) {
+            currentUser = JSON.parse(storedUser);
+        }
+        renderPage('home');
+        
+        // Handle browser back/forward
+        window.onpopstate = (event) => {
+            const page = window.location.hash.slice(1) || 'home';
+            renderPage(page);
+        };
+    </script>
+</body>
+</html>
